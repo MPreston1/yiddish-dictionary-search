@@ -400,7 +400,12 @@ function highlightTokens(text, tokens, wholeWord = false) {
     // the original text so the HTML we build preserves whatever the
     // original characters actually were (e.g. a rafe diacritic that
     // normalization would otherwise have discarded).
-    const lower = normalizeYiddish(text).toLowerCase();
+    const normalized = normalizeYiddish(text);
+    const lower = normalized.toLowerCase();
+    // A few characters (the Turkish dotted İ) get longer when lower-cased, which would push every
+    // match position out of line with the map back to the original text: the wrong letters would
+    // be marked, or the lookup below would fail. Leave such a paragraph unmarked instead.
+    if (lower.length !== normalized.length) return escapeHTML(text);
     const ranges = [];
     for (const token of tokens) {
         if (wholeWord) {
