@@ -87,12 +87,6 @@ html, body {
     background: var(--bg);
 }
 
-#btn-row {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
 .btn {
     border: none;
     border-radius: 8px;
