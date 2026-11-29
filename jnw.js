@@ -883,7 +883,7 @@ async function startJNWBackup() {
     if (window._jnwBackupEntries.length) {
         jnwBackupMeta = {
             source_name: 'jiddischwoordenboek.nl (JNW)',
-            crawled_date: new Date().toISOString().slice(0, 10),
+            crawled_date: localDateString(),
             entry_count: window._jnwBackupEntries.length
         };
         await saveJNWBackupToDB(jnwBackupMeta, window._jnwBackupEntries);
@@ -934,7 +934,7 @@ async function startJNWSingleLetterCrawl() {
     window._jnwBackupEntries = Array.from(seen.values());
     jnwBackupMeta = {
         source_name: jnwBackupMeta?.source_name || 'jiddischwoordenboek.nl (JNW)',
-        crawled_date: new Date().toISOString().slice(0, 10),
+        crawled_date: localDateString(),
         entry_count: window._jnwBackupEntries.length
     };
     await saveJNWBackupToDB(jnwBackupMeta, window._jnwBackupEntries);
@@ -953,7 +953,7 @@ async function startJNWSingleLetterCrawl() {
 function downloadJNWBackup() {
     const entries = window._jnwBackupEntries || [];
     if (!entries.length) return;
-    const dateStr = jnwBackupMeta?.crawled_date || new Date().toISOString().slice(0, 10);
+    const dateStr = jnwBackupMeta?.crawled_date || localDateString();
     const payload = {
         source_name: jnwBackupMeta?.source_name || 'jiddischwoordenboek.nl (JNW)',
         crawled_date: dateStr,

@@ -67,6 +67,14 @@ function entryCount(n) {
     return countOf(n, 'entry', 'entries');
 }
 
+// Today's date as YYYY-MM-DD in the user's local time zone. (new Date().toISOString()
+// is UTC, which rolls over to "tomorrow" in the evening for anyone west of Greenwich.)
+function localDateString() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 // ── Unicode normalization ───────────────────────────────────────────────────
 // normalizeYiddishWithMap() is the single source of truth for the normalization
 // rules. It walks the original text once, left to right, and for each "chunk" it

@@ -362,7 +362,7 @@ function renderResults(entries, tokens, wholeWord = false) {
 function downloadYCDBackup() {
     const entries = appData.entries || [];
     if (!entries.length) return;
-    const dateStr = appData.download_date || new Date().toISOString().slice(0, 10);
+    const dateStr = appData.download_date || localDateString();
     const payload = {
         source_name: appData.source_name || 'yiddishculturaldictionary.org (YCD)',
         download_date: dateStr,
@@ -519,7 +519,7 @@ async function startWebImport() {
             html = data2.contents;
         }
 
-        const today = new Date().toISOString().slice(0, 10);
+        const today = localDateString();
         progress.textContent = '';   // the download is done: don't leave "Downloading…" showing in Settings
         closeSettings();
         finishImport(html, url, today);
