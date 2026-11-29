@@ -58,6 +58,15 @@ function matchCountText(n, query) {
     return `${n.toLocaleString()} match${n !== 1 ? 'es' : ''} for "${query}"`;
 }
 
+// A count with its noun, singular or plural: countOf(1, 'entry', 'entries') is "1 entry".
+function countOf(n, one, many) {
+    return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+}
+
+function entryCount(n) {
+    return countOf(n, 'entry', 'entries');
+}
+
 // ── Unicode normalization ───────────────────────────────────────────────────
 // normalizeYiddishWithMap() is the single source of truth for the normalization
 // rules. It walks the original text once, left to right, and for each "chunk" it
@@ -283,11 +292,7 @@ function loadDictState() {
         const saved = JSON.parse(store.get('dictSet') || 'null');
         if (saved && typeof saved === 'object') {
             for (const d of DICTS) if (typeof saved[d] === 'boolean') dictOn[d] = saved[d];
-            return;
         }
-        const old = store.get('dictScope');   // from before there were three dictionaries
-        if (old === 'ycd') dictOn.jnw = false;
-        if (old === 'jnw') dictOn.ycd = false;
     } catch (e) {
     }
 }
