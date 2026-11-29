@@ -3,7 +3,7 @@
 // JNW: jiddischwoordenboek.nl. Searched live through its JSON API (with CORS
 // fallbacks), or from a local offline backup that can be crawled, imported and
 // downloaded in Settings.
-// Uses from app.js: $, store, showMessage/MSG_*, matchCountText, normalizeYiddish,
+// Uses from app.js: $, store, showMessage/MSG_*, matchCountText, countOf, entryCount, normalizeYiddish,
 // highlightTokens, WB_PRE/WB_POST, escapeRegex, escapeHTML, idbGet/idbWrite.
 // Also uses from relay.js: relayFetchUrl() (the Pi relay is one of the routes
 // fetchWithCorsFallback tries, when it is up).
@@ -201,7 +201,7 @@ let jnwCountShowsStatus = true;
 function jnwSourceStatus() {
     const n = Array.isArray(window._jnwBackupEntries) ? window._jnwBackupEntries.length : 0;
     if (jnwOfflineModeActive() || (navigator.onLine === false && n > 0)) {
-        return `${n.toLocaleString()} entries loaded (offline backup)`;
+        return `${entryCount(n)} loaded (offline backup)`;
     }
     if (navigator.onLine === false) return 'no internet connection';
     return 'searching remote database';
@@ -641,7 +641,7 @@ function updateJNWOfflineUI() {
     const hasBackup = !!(jnwBackupMeta && Array.isArray(window._jnwBackupEntries) && window._jnwBackupEntries.length);
 
     if (hasBackup) {
-        statusEl.textContent = `Local backup loaded: ${jnwBackupMeta.entry_count.toLocaleString()} entries` +
+        statusEl.textContent = `Local backup loaded: ${entryCount(jnwBackupMeta.entry_count)}` +
             (jnwBackupMeta.crawled_date ? ` (saved ${jnwBackupMeta.crawled_date})` : '');
         toggleEl.disabled = false;
         toggleEl.checked = jnwOfflineMode;
@@ -759,7 +759,7 @@ async function crawlOneLetterIntoMap(letter, seenMap, logEl, progressEl, labelIn
         progressEl.textContent =
             (labelIndex != null ? `Letter ${labelIndex}/${labelTotal} ` : '') +
             `"${queryTerm}" — start=${start}${numFound !== null ? ` of ${numFound}` : ''} — ` +
-            `${seenMap.size.toLocaleString()} unique entries so far`;
+            `${countOf(seenMap.size, 'unique entry', 'unique entries')} so far`;
 
         let raw;
         try {
@@ -816,7 +816,7 @@ async function crawlOneLetterIntoMap(letter, seenMap, logEl, progressEl, labelIn
         // a sign of unstable pagination on the server side rather than a
         // dedup problem here. Surface it instead of hiding it.
         if (parsed.entries.length > 0 && addedThisPage < parsed.entries.length * 0.5) {
-            logEl.textContent += `  ↳ note: page at start=${start} returned ${parsed.entries.length} results but only ${addedThisPage} were new (possible unstable pagination)\n`;
+            logEl.textContent += `  ↳ note: page at start=${start} returned ${countOf(parsed.entries.length, 'result', 'results')} but only ${addedThisPage} ${addedThisPage === 1 ? 'was' : 'were'} new (possible unstable pagination)\n`;
             logEl.scrollTop = logEl.scrollHeight;
         }
 
@@ -831,7 +831,7 @@ async function crawlOneLetterIntoMap(letter, seenMap, logEl, progressEl, labelIn
         await new Promise(r => setTimeout(r, JNW_CRAWL_DELAY_MS));
     }
 
-    logEl.textContent += `"${queryTerm}": ${gotThisLetter.toLocaleString()} raw results, ${addedThisLetter.toLocaleString()} new unique (numFound=${numFound ?? '?'})\n`;
+    logEl.textContent += `"${queryTerm}": ${countOf(gotThisLetter, 'raw result', 'raw results')}, ${addedThisLetter.toLocaleString()} new unique (numFound=${numFound ?? '?'})\n`;
     logEl.scrollTop = logEl.scrollHeight;
 
     return {gotThisLetter, addedThisLetter, numFound};
@@ -868,7 +868,7 @@ async function startJNWBackup() {
 
         progressEl.textContent =
             `Paused after "${letter}*" (${i + 1}/${JNW_CRAWL_LETTERS.length}) — ` +
-            `${seen.size.toLocaleString()} unique entries so far. Continue to "${JNW_CRAWL_LETTERS[i + 1]}*"?`;
+            `${countOf(seen.size, 'unique entry', 'unique entries')} so far. Continue to "${JNW_CRAWL_LETTERS[i + 1]}*"?`;
         const shouldContinue = await waitForUserToContinue();
         $('jnw-backup-pause-btns').style.display = 'none';
         if (!shouldContinue) break;
@@ -877,8 +877,8 @@ async function startJNWBackup() {
     $('jnw-backup-pause-btns').style.display = 'none';
     window._jnwBackupEntries = Array.from(seen.values());
     progressEl.textContent = jnwCrawlCancelled
-        ? `Cancelled — ${seen.size.toLocaleString()} unique entries collected so far.`
-        : `Done — ${seen.size.toLocaleString()} unique entries collected.`;
+        ? `Cancelled — ${countOf(seen.size, 'unique entry', 'unique entries')} collected so far.`
+        : `Done — ${countOf(seen.size, 'unique entry', 'unique entries')} collected.`;
 
     if (window._jnwBackupEntries.length) {
         jnwBackupMeta = {
@@ -941,8 +941,8 @@ async function startJNWSingleLetterCrawl() {
     updateJNWOfflineUI();
 
     progressEl.textContent = jnwCrawlCancelled
-        ? `Stopped — added ${(seen.size - before).toLocaleString()} new entries so far (${seen.size.toLocaleString()} total in backup).`
-        : `Done testing "${letter}*" — added ${(seen.size - before).toLocaleString()} new entries (${seen.size.toLocaleString()} total in backup).`;
+        ? `Stopped — added ${countOf(seen.size - before, 'new entry', 'new entries')} so far (${seen.size.toLocaleString()} total in backup).`
+        : `Done testing "${letter}*" — added ${countOf(seen.size - before, 'new entry', 'new entries')} (${seen.size.toLocaleString()} total in backup).`;
 
     startBtn.disabled = false;
     cancelBtn.disabled = true;
