@@ -3,8 +3,9 @@
 // YCD: the Yiddish Cultural Dictionary. The one *local* dictionary: its entries are
 // imported from a saved page (or downloaded from the site), parsed here, stored in
 // IndexedDB, and searched in memory.
-// Uses from app.js: $, store, showMessage/MSG_*, matchCountText, normalizeYiddish*,
-// highlightTokens, WB_PRE/WB_POST, escapeRegex, escapeHTML, idbGet/idbWrite, closeSettings.
+// Uses from app.js: $, store, showMessage/MSG_*, matchCountText, entryCount, normalizeYiddish*,
+// highlightTokens, WB_PRE/WB_POST, escapeRegex, escapeHTML, idbGet/idbWrite, closeSettings,
+// registerSettingsHooks.
 
 // ── State ────────────────────────────────────────────────────────────────────
 let appData = {source_name: null, download_date: '', entries: []};
@@ -283,7 +284,7 @@ function searchYCD(query, {wholeWord = false, exactPhrase = false} = {}) {
     }
     if (!query) {
         showMessage(results, MSG_PROMPT);
-        countEl.textContent = `${entries.length.toLocaleString()} entries loaded`;
+        countEl.textContent = `${entryCount(entries.length)} loaded`;
         return;
     }
 
@@ -386,7 +387,7 @@ function refreshStatus() {
     const name = appData.source_name || '--';
     const dl = appData.download_date;
     if (n) {
-        el.textContent = `Loaded: ${name}  |  ${n.toLocaleString()} entries` +
+        el.textContent = `Loaded: ${name}  |  ${entryCount(n)}` +
             (dl ? `  |  Downloaded: ${dl}` : '');
     } else {
         el.textContent = 'No dictionary loaded.';
@@ -479,15 +480,26 @@ async function loadEntries(entries, sourceName, downloadDate, note = '') {
     refreshStatus();
     showMessage($('results-ycd'), 'Dictionary loaded. ' + MSG_PROMPT);
     $('count-ycd').textContent = '';
-    alert(`Imported ${entries.length.toLocaleString()} entries from ${sourceName}${note}`);
+    alert(`Imported ${entryCount(entries.length)} from ${sourceName}${note}`);
 }
 
 // ── Web import ────────────────────────────────────────────────────────────────
+
+// How many downloads are running. While one is, the status line in Settings is still current;
+// once none is and Settings is closed, an old "Error: …" must not greet the next visit.
+let webImportsRunning = 0;
+
+registerSettingsHooks({
+    close() {
+        if (!webImportsRunning) $('modal-progress').textContent = '';
+    },
+});
 
 async function startWebImport() {
     const url = $('url-input').value.trim();
     if (!url) return;
     const progress = $('modal-progress');
+    webImportsRunning++;
     progress.innerHTML = '<span class="spinner"></span> Downloading…';
 
     try {
@@ -527,6 +539,8 @@ async function startWebImport() {
         }
     } catch (err) {
         progress.textContent = `Error: ${err.message}`;
+    } finally {
+        webImportsRunning--;
     }
 }
 
@@ -572,8 +586,7 @@ registerDict('ycd', {
         const loaded = await loadData();
         refreshStatus();
         if (appData.entries.length) {
-            $('count-ycd').textContent =
-                `${appData.entries.length.toLocaleString()} entries loaded`;
+            $('count-ycd').textContent = `${entryCount(appData.entries.length)} loaded`;
         }
         if (!loaded) {
             showMessage($('results-ycd'), MSG_PROMPT);
