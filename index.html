@@ -21,9 +21,9 @@
         .kb-panel { width: calc(100% - 24px); max-width: 580px; }
         .kb-panel p { font-size: 13px; color: var(--muted, #666); margin: 6px 0; }
         .kb-preview-row { display: flex; gap: 8px; align-items: stretch; margin: 10px 0; }
-        #kb-preview { flex: 1; min-height: 38px; border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 8px 10px;
-            font-size: 18px; background: var(--card, #fff); color: var(--text, #111); overflow-wrap: anywhere; }
-        #kb-preview.empty { color: var(--muted, #888); font-size: 14px; }
+        #kb-input { flex: 1; min-width: 0; border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 8px 10px;
+            font-size: 18px; background: var(--card, #fff); color: var(--text, #111); }
+        .kb-mods .kb-yid { margin-left: auto; }
         .kb-mods { display: flex; gap: 8px; margin-bottom: 10px; }
         .kb-mod, .kb-small-btn { border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 7px 12px; font-size: 13px;
             background: var(--card, #fff); color: var(--text, #111); cursor: pointer; }
@@ -248,11 +248,13 @@
         <div class="kb-mods">
             <button type="button" class="kb-mod" id="kb-shift" aria-pressed="false">Shift</button>
             <button type="button" class="kb-mod" id="kb-alt" aria-pressed="false">Alt / Option</button>
+            <button type="button" class="kb-mod kb-yid" id="kb-yid-toggle" aria-pressed="false">Yiddish typing: off</button>
         </div>
         <div class="kb-rows" id="kb-rows"></div>
-        <p>Tap a key to type its letter into the search box:</p>
+        <p>Type with your keyboard or tap the keys. This box is the same as the search box; press Enter to search.</p>
         <div class="kb-preview-row">
-            <div id="kb-preview" dir="auto" class="empty">Search box is empty</div>
+            <input id="kb-input" type="text" dir="auto" placeholder="Search…" autocorrect="off" autocapitalize="none"
+                   spellcheck="false" aria-label="Search text">
             <button type="button" class="kb-small-btn" id="kb-backspace" aria-label="Backspace">⌫</button>
             <button type="button" class="kb-small-btn" onclick="closeKeyboardLayout()">Done</button>
         </div>

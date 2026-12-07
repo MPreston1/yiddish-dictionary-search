@@ -577,6 +577,11 @@ function updateYiddishUI() {
     yidBtn.classList.toggle('on', yiddishOn);
     yidBtn.setAttribute('aria-pressed', yiddishOn ? 'true' : 'false');
     $('search-input').classList.toggle('yid-on', yiddishOn);
+    const kt = $('kb-yid-toggle');
+    if (kt) {
+        kt.textContent = 'Yiddish typing: ' + (yiddishOn ? 'on' : 'off');
+        kt.setAttribute('aria-pressed', yiddishOn ? 'true' : 'false');
+    }
 }
 
 function setYiddish(on) {
@@ -717,42 +722,63 @@ function kbRender() {
     }
 }
 
-function kbUpdatePreview() {
-    const v = $('search-input').value;
-    const p = $('kb-preview');
-    p.textContent = v || 'Search box is empty';
-    p.classList.toggle('empty', !v);
+// The pop-up has its own text box that mirrors the search box, so typing works
+// while it is open (the pop-up covers the real one).
+const kbInput = $('kb-input');
+const kbFinePointer = () => window.matchMedia && matchMedia('(pointer: fine)').matches;
+
+function kbSyncToSearch() {
+    const el = $('search-input');
+    el.value = kbInput.value;
+    el.dispatchEvent(new Event('input', {bubbles: true}));
 }
 
 function kbInsert(text) {
-    const el = $('search-input');
-    const start = el.selectionStart == null ? el.value.length : el.selectionStart;
-    const end = el.selectionEnd == null ? start : el.selectionEnd;
-    el.setRangeText(text, start, end, 'end');
-    el.dispatchEvent(new Event('input', {bubbles: true}));
-    kbUpdatePreview();
+    const start = kbInput.selectionStart == null ? kbInput.value.length : kbInput.selectionStart;
+    const end = kbInput.selectionEnd == null ? start : kbInput.selectionEnd;
+    kbInput.setRangeText(text, start, end, 'end');
+    kbInput.dispatchEvent(new Event('input', {bubbles: true}));
+    if (kbFinePointer()) kbInput.focus();
 }
 
 function kbBackspace() {
-    const el = $('search-input');
-    const start = el.selectionStart == null ? el.value.length : el.selectionStart;
-    const end = el.selectionEnd == null ? start : el.selectionEnd;
-    if (start !== end) el.setRangeText('', start, end, 'end');
-    else if (start > 0) el.setRangeText('', start - 1, start, 'end');
-    el.dispatchEvent(new Event('input', {bubbles: true}));
-    kbUpdatePreview();
+    const start = kbInput.selectionStart == null ? kbInput.value.length : kbInput.selectionStart;
+    const end = kbInput.selectionEnd == null ? start : kbInput.selectionEnd;
+    if (start !== end) kbInput.setRangeText('', start, end, 'end');
+    else if (start > 0) kbInput.setRangeText('', start - 1, start, 'end');
+    kbInput.dispatchEvent(new Event('input', {bubbles: true}));
+    if (kbFinePointer()) kbInput.focus();
 }
 
 function openKeyboardLayout() {
     if (!kbBuilt) kbBuild();
     kbRender();
-    kbUpdatePreview();
+    kbInput.value = $('search-input').value;
     $('kb-overlay').classList.add('open');
+    // On a computer, start typing straight away; on a phone, don't pop up the system keyboard.
+    if (kbFinePointer()) {
+        kbInput.focus();
+        kbInput.setSelectionRange(kbInput.value.length, kbInput.value.length);
+    }
 }
 
 function closeKeyboardLayout() {
     $('kb-overlay').classList.remove('open');
+    if (kbFinePointer()) $('search-input').focus();
 }
+
+kbInput.addEventListener('input', kbSyncToSearch);
+kbInput.addEventListener('keydown', yiddishKeydown);   // same Yiddish typing as the search box
+kbInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+        closeKeyboardLayout();
+        doSearch();
+    }
+});
+$('kb-yid-toggle').addEventListener('click', () => {
+    setYiddish(!yiddishOn);
+    if (kbFinePointer()) kbInput.focus();
+});
 
 $('kb-shift').addEventListener('click', () => {
     kbShift = !kbShift;
