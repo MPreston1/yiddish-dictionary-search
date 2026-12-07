@@ -72,7 +72,11 @@ async function fetchWithTimeout(url, opts, ms) {
 // Try a direct fetch, then a chain of public CORS proxies (each capped with
 // its own timeout so one slow/dead proxy doesn't stall the whole search).
 // Proxies come and go, so having more than one to fall back to matters.
-async function fetchWithCorsFallback(url) {
+async function fetchWithCorsFallback(url, opts = {}) {
+    // opts.attemptDelayMs: pause before each fallback route after the first, so a failing
+    // page isn't retried against JNW via several routes back-to-back (used by the backup
+    // crawl; live search leaves it at 0 so fallbacks stay fast).
+    const attemptDelayMs = opts.attemptDelayMs || 0;
     const attempts = [
         {name: 'direct', fetch: () => fetchWithTimeout(url, {headers: {'Accept': 'application/json'}}, 8000)},
         {
@@ -115,7 +119,9 @@ async function fetchWithCorsFallback(url) {
 
     const errors = [];
     let oddResponse = null;
-    for (const attempt of attempts) {
+    for (let ai = 0; ai < attempts.length; ai++) {
+        const attempt = attempts[ai];
+        if (ai > 0 && attemptDelayMs > 0) await new Promise(r => setTimeout(r, attemptDelayMs));
         try {
             const resp = await attempt.fetch();
             if (!resp.ok) {
@@ -619,7 +625,7 @@ const JNW_BASE_LETTERS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 
 const JNW_DIACRITIC_LETTERS = ['אַ', 'אָ', 'וּ', 'יִ', 'פּ', 'שׂ', 'תּ'];
 const JNW_CRAWL_LETTERS = [...JNW_BASE_LETTERS, ...JNW_DIACRITIC_LETTERS];
 const JNW_CRAWL_ROWS = 500; // rows per page for the backup crawl (live search still uses JNW_ROWS = 200)
-const JNW_CRAWL_DELAY_MS = 350; // pause between requests to be polite to their server
+const JNW_CRAWL_DELAY_MS = 1000; // pause between requests to be polite to their server
 
 let jnwCrawlCancelled = false;
 let jnwCrawlRunning = false;
@@ -768,7 +774,7 @@ async function crawlOneLetterIntoMap(letter, seenMap, logEl, progressEl, labelIn
             // identical. Appending a unique, harmless param forces a fresh
             // request each time without affecting how JNW's own API parses it.
             const bustedUrl = jnwApiUrl(queryTerm, start, JNW_CRAWL_ROWS) + `&_cb=${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-            raw = await fetchWithCorsFallback(bustedUrl);
+            raw = await fetchWithCorsFallback(bustedUrl, {attemptDelayMs: JNW_CRAWL_DELAY_MS});
         } catch (err) {
             logEl.textContent += `⚠ "${queryTerm}" @ start=${start}: ${err.message}\n`;
             logEl.scrollTop = logEl.scrollHeight;
