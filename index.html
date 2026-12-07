@@ -14,6 +14,31 @@
     <title>Yiddish Dictionary Search</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css">
+    <style>
+        /* Yiddish keyboard layout viewer (can be moved into style.css) */
+        .kb-open-btn { background: none; border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 3px 9px;
+            font-size: 13px; color: var(--accent, #2A6EBB); cursor: pointer; }
+        .kb-panel { width: calc(100% - 24px); max-width: 580px; }
+        .kb-panel p { font-size: 13px; color: var(--muted, #666); margin: 6px 0; }
+        .kb-preview-row { display: flex; gap: 8px; align-items: stretch; margin: 10px 0; }
+        #kb-preview { flex: 1; min-height: 38px; border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 8px 10px;
+            font-size: 18px; background: var(--card, #fff); color: var(--text, #111); overflow-wrap: anywhere; }
+        #kb-preview.empty { color: var(--muted, #888); font-size: 14px; }
+        .kb-mods { display: flex; gap: 8px; margin-bottom: 10px; }
+        .kb-mod, .kb-small-btn { border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 7px 12px; font-size: 13px;
+            background: var(--card, #fff); color: var(--text, #111); cursor: pointer; }
+        .kb-mod[aria-pressed="true"] { background: var(--accent, #2A6EBB); border-color: var(--accent, #2A6EBB); color: #fff; }
+        .kb-rows { display: flex; flex-direction: column; gap: 4px; }
+        .kb-row { display: flex; gap: 4px; }
+        .kb-key { position: relative; flex: 1 1 0; min-width: 0; height: 46px; padding: 0; border: 1px solid var(--border, #ccc);
+            border-radius: 6px; background: var(--card, #fff); color: var(--text, #111); font: inherit; cursor: pointer; }
+        .kb-key:active { background: var(--border, #ddd); }
+        .kb-key .kb-glyph { font-size: 20px; line-height: 1; unicode-bidi: isolate; }
+        .kb-key .kb-latin { position: absolute; top: 2px; left: 4px; font-size: 9px; line-height: 1; direction: ltr;
+            color: var(--muted, #888); }
+        .kb-key.dim .kb-glyph { opacity: .35; }
+        .kb-key.empty { opacity: .35; cursor: default; }
+    </style>
 </head>
 <body>
 <div id="app">
@@ -60,6 +85,7 @@
         <!-- Hidden for now and always on; remove style="display:none" (and "checked" if desired) to bring the option back -->
         <label style="display:none"><input type="checkbox" id="jnw-display-all" checked> Display all results including
             related terms (JNW only)</label>
+        <button type="button" class="kb-open-btn" onclick="openKeyboardLayout()">⌨ Yiddish keyboard layout</button>
     </div>
 
     <!-- Results: two columns, YCD (local import) + JNW (live external search) -->
@@ -206,6 +232,30 @@
                 Show transliteration under the Yiddish
             </label>
         </section>
+    </div>
+</div>
+
+<!-- Yiddish keyboard layout viewer -->
+<div id="kb-overlay" class="ovl">
+    <div class="ovl-panel kb-panel" role="dialog" aria-modal="true" aria-labelledby="kb-title">
+        <div class="settings-header">
+            <h2 id="kb-title">Yiddish keyboard layout</h2>
+            <button class="settings-close-x" onclick="closeKeyboardLayout()" aria-label="Close keyboard layout">✕</button>
+        </div>
+        <p>Turn Yiddish typing on with the <b>A / א</b> button next to the search box, or by typing <b>~</b>
+            (type <b>~~</b> for a literal ~). Caps Lock types plain Latin. Each key shows the Yiddish letter it types
+            on a physical keyboard; the small letter is the key itself.</p>
+        <div class="kb-mods">
+            <button type="button" class="kb-mod" id="kb-shift" aria-pressed="false">Shift</button>
+            <button type="button" class="kb-mod" id="kb-alt" aria-pressed="false">Alt / Option</button>
+        </div>
+        <div class="kb-rows" id="kb-rows"></div>
+        <p>Tap a key to type its letter into the search box:</p>
+        <div class="kb-preview-row">
+            <div id="kb-preview" dir="auto" class="empty">Search box is empty</div>
+            <button type="button" class="kb-small-btn" id="kb-backspace" aria-label="Backspace">⌫</button>
+            <button type="button" class="kb-small-btn" onclick="closeKeyboardLayout()">Done</button>
+        </div>
     </div>
 </div>
 

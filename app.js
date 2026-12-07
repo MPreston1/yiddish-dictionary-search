@@ -635,6 +635,160 @@ yidBtn.addEventListener('click', () => {
 });
 updateYiddishUI();
 
+// ── Yiddish keyboard layout viewer ────────────────────────────────────────────
+// A picture of the Yiddish Klal layout, drawn straight from YK_MAP so it can never
+// drift out of sync with what the keyboard actually types. Shift and Alt/Option
+// can be toggled on screen (or held on a real keyboard while it is open), and a
+// tap on a key types its letter into the search box.
+const KB_ROWS = [
+    ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'],
+    ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Backslash'],
+    ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'],
+    ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM']
+];
+const KB_ROW_INDENT = ['0', '3%', '6%', '10%'];
+const KB_LATIN = {
+    Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
+    Backslash: '\\', Semicolon: ';', Quote: "'"
+};
+const KB_SHIFT_DIGITS = ')!@#$%^&*(';
+let kbShift = false, kbAlt = false, kbBuilt = false;
+
+function kbLatinLabel(code) {
+    if (code.startsWith('Key')) return code.slice(3);
+    if (code.startsWith('Digit')) return code.slice(5);
+    return KB_LATIN[code] || '';
+}
+
+// What a key types with the current Shift/Alt state: {text, yid}. Keys with no
+// Yiddish entry type plain Latin, exactly as yiddishKeydown() lets them through.
+function kbOutput(code) {
+    const m = YK_MAP[code];
+    const out = m && m[(kbAlt ? 2 : 0) + (kbShift ? 1 : 0)];
+    if (out) return {text: out, yid: true};
+    if (kbAlt) return {text: '', yid: false};
+    if (code.startsWith('Key')) {
+        const c = code.slice(3);
+        return {text: kbShift ? c : c.toLowerCase(), yid: false};
+    }
+    if (code.startsWith('Digit')) {
+        const d = Number(code.slice(5));
+        return {text: kbShift ? KB_SHIFT_DIGITS[d] : String(d), yid: false};
+    }
+    return {text: '', yid: false};
+}
+
+function kbBuild() {
+    const host = $('kb-rows');
+    host.textContent = '';
+    KB_ROWS.forEach((codes, i) => {
+        const row = document.createElement('div');
+        row.className = 'kb-row';
+        row.style.paddingLeft = KB_ROW_INDENT[i];
+        for (const code of codes) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'kb-key';
+            btn.dataset.code = code;
+            const latin = document.createElement('span');
+            latin.className = 'kb-latin';
+            latin.textContent = kbLatinLabel(code);
+            const glyph = document.createElement('span');
+            glyph.className = 'kb-glyph';
+            glyph.dir = 'rtl';
+            glyph.lang = 'yi';
+            btn.append(latin, glyph);
+            row.appendChild(btn);
+        }
+        host.appendChild(row);
+    });
+    kbBuilt = true;
+}
+
+function kbRender() {
+    $('kb-shift').setAttribute('aria-pressed', String(kbShift));
+    $('kb-alt').setAttribute('aria-pressed', String(kbAlt));
+    for (const btn of $('kb-rows').querySelectorAll('.kb-key')) {
+        const o = kbOutput(btn.dataset.code);
+        btn.querySelector('.kb-glyph').textContent = o.text;
+        btn.classList.toggle('dim', !o.yid);
+        btn.classList.toggle('empty', !o.text);
+        btn.dataset.out = o.text;
+    }
+}
+
+function kbUpdatePreview() {
+    const v = $('search-input').value;
+    const p = $('kb-preview');
+    p.textContent = v || 'Search box is empty';
+    p.classList.toggle('empty', !v);
+}
+
+function kbInsert(text) {
+    const el = $('search-input');
+    const start = el.selectionStart == null ? el.value.length : el.selectionStart;
+    const end = el.selectionEnd == null ? start : el.selectionEnd;
+    el.setRangeText(text, start, end, 'end');
+    el.dispatchEvent(new Event('input', {bubbles: true}));
+    kbUpdatePreview();
+}
+
+function kbBackspace() {
+    const el = $('search-input');
+    const start = el.selectionStart == null ? el.value.length : el.selectionStart;
+    const end = el.selectionEnd == null ? start : el.selectionEnd;
+    if (start !== end) el.setRangeText('', start, end, 'end');
+    else if (start > 0) el.setRangeText('', start - 1, start, 'end');
+    el.dispatchEvent(new Event('input', {bubbles: true}));
+    kbUpdatePreview();
+}
+
+function openKeyboardLayout() {
+    if (!kbBuilt) kbBuild();
+    kbRender();
+    kbUpdatePreview();
+    $('kb-overlay').classList.add('open');
+}
+
+function closeKeyboardLayout() {
+    $('kb-overlay').classList.remove('open');
+}
+
+$('kb-shift').addEventListener('click', () => {
+    kbShift = !kbShift;
+    kbRender();
+});
+$('kb-alt').addEventListener('click', () => {
+    kbAlt = !kbAlt;
+    kbRender();
+});
+$('kb-backspace').addEventListener('click', kbBackspace);
+$('kb-rows').addEventListener('click', e => {
+    const btn = e.target.closest('.kb-key');
+    if (btn && btn.dataset.out) kbInsert(btn.dataset.out);
+});
+// Tapping the dimmed backdrop closes it.
+$('kb-overlay').addEventListener('click', e => {
+    if (e.target === $('kb-overlay')) closeKeyboardLayout();
+});
+// While it is open: Esc closes, and holding Shift / Alt on a real keyboard
+// switches the picture to match.
+function kbOnKey(e) {
+    if (!$('kb-overlay').classList.contains('open')) return;
+    if (e.type === 'keydown' && e.key === 'Escape') {
+        e.preventDefault();
+        closeKeyboardLayout();
+        return;
+    }
+    if (e.key === 'Shift' || e.key === 'Alt') {
+        kbShift = e.shiftKey;
+        kbAlt = e.altKey;
+        kbRender();
+    }
+}
+document.addEventListener('keydown', kbOnKey);
+document.addEventListener('keyup', kbOnKey);
+
 // ── Init ──────────────────────────────────────────────────────────────────────
 // Runs once every script has loaded (so every dictionary has registered). Restores
 // the last-used dictionary selection and shows/hides columns accordingly, without
