@@ -38,6 +38,8 @@
             color: var(--muted, #888); }
         .kb-key.dim .kb-glyph { opacity: .35; }
         .kb-key.empty { opacity: .35; cursor: default; }
+        .kb-rows.latin .kb-latin { display: none; }
+        .kb-mod:disabled { opacity: .4; cursor: default; }
     </style>
 </head>
 <body>
@@ -85,7 +87,7 @@
         <!-- Hidden for now and always on; remove style="display:none" (and "checked" if desired) to bring the option back -->
         <label style="display:none"><input type="checkbox" id="jnw-display-all" checked> Display all results including
             related terms (JNW only)</label>
-        <button type="button" class="kb-open-btn" onclick="openKeyboardLayout()">⌨ Yiddish keyboard layout</button>
+        <button type="button" class="kb-open-btn" onclick="openKeyboardLayout()">⌨ View keyboard layout</button>
     </div>
 
     <!-- Results: two columns, YCD (local import) + JNW (live external search) -->
@@ -243,8 +245,9 @@
             <button class="settings-close-x" onclick="closeKeyboardLayout()" aria-label="Close keyboard layout">✕</button>
         </div>
         <p>Turn Yiddish typing on with the <b>A / א</b> button next to the search box, or by typing <b>~</b>
-            (type <b>~~</b> for a literal ~). Caps Lock types plain Latin. Each key shows the Yiddish letter it types
-            on a physical keyboard; the small letter is the key itself.</p>
+            (type <b>~~</b> for a literal ~). Caps Lock types plain Latin. With Yiddish typing on, each key shows the
+            Yiddish letter it types (the small letter is the key itself); with it off, you see the standard English
+            keyboard.</p>
         <div class="kb-mods">
             <button type="button" class="kb-mod" id="kb-shift" aria-pressed="false">Shift</button>
             <button type="button" class="kb-mod" id="kb-alt" aria-pressed="false">Alt / Option</button>

@@ -582,6 +582,8 @@ function updateYiddishUI() {
         kt.textContent = 'Yiddish typing: ' + (yiddishOn ? 'on' : 'off');
         kt.setAttribute('aria-pressed', yiddishOn ? 'true' : 'false');
     }
+    const kov = $('kb-overlay');
+    if (kov && kov.classList.contains('open')) kbRender();
 }
 
 function setYiddish(on) {
@@ -665,13 +667,22 @@ function kbLatinLabel(code) {
     return KB_LATIN[code] || '';
 }
 
-// What a key types with the current Shift/Alt state: {text, yid}. Keys with no
-// Yiddish entry type plain Latin, exactly as yiddishKeydown() lets them through.
+// Standard US layout for the non-letter keys: [plain, shift].
+const KB_LATIN_PUNCT = {
+    Minus: ['-', '_'], Equal: ['=', '+'], BracketLeft: ['[', '{'], BracketRight: [']', '}'],
+    Backslash: ['\\', '|'], Semicolon: [';', ':'], Quote: ["'", '"']
+};
+
+// What a key types with the current Shift/Alt state: {text, yid}. With Yiddish typing
+// off it is the standard English layout. With it on, keys with no Yiddish entry type
+// plain Latin, exactly as yiddishKeydown() lets them through.
 function kbOutput(code) {
-    const m = YK_MAP[code];
-    const out = m && m[(kbAlt ? 2 : 0) + (kbShift ? 1 : 0)];
-    if (out) return {text: out, yid: true};
-    if (kbAlt) return {text: '', yid: false};
+    if (yiddishOn) {
+        const m = YK_MAP[code];
+        const out = m && m[(kbAlt ? 2 : 0) + (kbShift ? 1 : 0)];
+        if (out) return {text: out, yid: true};
+        if (kbAlt) return {text: '', yid: false};
+    }
     if (code.startsWith('Key')) {
         const c = code.slice(3);
         return {text: kbShift ? c : c.toLowerCase(), yid: false};
@@ -680,7 +691,8 @@ function kbOutput(code) {
         const d = Number(code.slice(5));
         return {text: kbShift ? KB_SHIFT_DIGITS[d] : String(d), yid: false};
     }
-    return {text: '', yid: false};
+    const p = KB_LATIN_PUNCT[code];
+    return {text: p ? p[kbShift ? 1 : 0] : '', yid: false};
 }
 
 function kbBuild() {
@@ -712,11 +724,17 @@ function kbBuild() {
 
 function kbRender() {
     $('kb-shift').setAttribute('aria-pressed', String(kbShift));
-    $('kb-alt').setAttribute('aria-pressed', String(kbAlt));
+    $('kb-alt').setAttribute('aria-pressed', String(kbAlt && yiddishOn));
+    $('kb-alt').disabled = !yiddishOn;
+    $('kb-rows').classList.toggle('latin', !yiddishOn);
+    $('kb-title').textContent = (yiddishOn ? 'Yiddish' : 'English') + ' keyboard layout';
     for (const btn of $('kb-rows').querySelectorAll('.kb-key')) {
         const o = kbOutput(btn.dataset.code);
-        btn.querySelector('.kb-glyph').textContent = o.text;
-        btn.classList.toggle('dim', !o.yid);
+        const g = btn.querySelector('.kb-glyph');
+        g.textContent = o.text;
+        g.dir = yiddishOn ? 'rtl' : 'ltr';
+        g.lang = yiddishOn ? 'yi' : 'en';
+        btn.classList.toggle('dim', yiddishOn && !o.yid);
         btn.classList.toggle('empty', !o.text);
         btn.dataset.out = o.text;
     }
