@@ -14,33 +14,6 @@
     <title>Yiddish Dictionary Search</title>
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css">
-    <style>
-        /* Yiddish keyboard layout viewer (can be moved into style.css) */
-        .kb-open-btn { background: none; border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 3px 9px;
-            font-size: 13px; color: var(--accent, #2A6EBB); cursor: pointer; }
-        .kb-panel { width: calc(100% - 24px); max-width: 580px; }
-        .kb-panel p { font-size: 13px; color: var(--muted, #666); margin: 6px 0; }
-        .kb-preview-row { display: flex; gap: 8px; align-items: stretch; margin: 10px 0; }
-        #kb-input { flex: 1; min-width: 0; border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 8px 10px;
-            font-size: 18px; background: var(--card, #fff); color: var(--text, #111); }
-        .kb-mods .kb-yid { margin-left: auto; }
-        .kb-mods { display: flex; gap: 8px; margin-bottom: 10px; }
-        .kb-mod, .kb-small-btn { border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 7px 12px; font-size: 13px;
-            background: var(--card, #fff); color: var(--text, #111); cursor: pointer; }
-        .kb-mod[aria-pressed="true"] { background: var(--accent, #2A6EBB); border-color: var(--accent, #2A6EBB); color: #fff; }
-        .kb-rows { display: flex; flex-direction: column; gap: 4px; }
-        .kb-row { display: flex; gap: 4px; }
-        .kb-key { position: relative; flex: 1 1 0; min-width: 0; height: 46px; padding: 0; border: 1px solid var(--border, #ccc);
-            border-radius: 6px; background: var(--card, #fff); color: var(--text, #111); font: inherit; cursor: pointer; }
-        .kb-key:active { background: var(--border, #ddd); }
-        .kb-key .kb-glyph { font-size: 20px; line-height: 1; unicode-bidi: isolate; }
-        .kb-key .kb-latin { position: absolute; top: 2px; left: 4px; font-size: 9px; line-height: 1; direction: ltr;
-            color: var(--muted, #888); }
-        .kb-key.dim .kb-glyph { opacity: .35; }
-        .kb-key.empty { opacity: .35; cursor: default; }
-        .kb-rows.latin .kb-latin { display: none; }
-        .kb-mod:disabled { opacity: .4; cursor: default; }
-    </style>
 </head>
 <body>
 <div id="app">

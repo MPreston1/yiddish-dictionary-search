@@ -571,6 +571,135 @@ mark {
     margin-bottom: 8px;
 }
 
+/* ── Yiddish keyboard layout viewer (opened from "View keyboard layout"; uses the .ovl overlay above) ── */
+.kb-open-btn {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px 9px;
+    font-size: 13px;
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.kb-panel {
+    width: calc(100% - 24px);
+    max-width: 580px;
+}
+
+.kb-panel p {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 6px 0;
+}
+
+.kb-preview-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    margin: 10px 0;
+}
+
+#kb-input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 18px;
+    background: var(--card);
+    color: var(--text);
+}
+
+.kb-mods {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.kb-mods .kb-yid {
+    margin-left: auto;
+}
+
+.kb-mod, .kb-small-btn {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.kb-mod[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.kb-mod:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+.kb-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.kb-row {
+    display: flex;
+    gap: 4px;
+}
+
+.kb-key {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 46px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.kb-key:active {
+    background: var(--border);
+}
+
+.kb-key .kb-glyph {
+    font-size: 20px;
+    line-height: 1;
+    unicode-bidi: isolate;
+}
+
+.kb-key .kb-latin {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    font-size: 9px;
+    line-height: 1;
+    direction: ltr;
+    color: var(--muted);
+}
+
+.kb-key.dim .kb-glyph {
+    opacity: .35;
+}
+
+.kb-key.empty {
+    opacity: .35;
+    cursor: default;
+}
+
+.kb-rows.latin .kb-latin {
+    display: none;
+}
+
 #url-input {
     width: 100%;
     border: 1px solid var(--border);
