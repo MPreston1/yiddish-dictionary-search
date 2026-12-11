@@ -147,9 +147,14 @@ html, body {
 
 #search-btn {
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    padding: 7px 12px;
 }
 
-#yid-toggle {
+#yid-toggle, #kb-open {
     flex-shrink: 0;
     min-width: 38px;
     padding: 7px 10px;
@@ -572,16 +577,6 @@ mark {
 }
 
 /* ── Yiddish keyboard layout viewer (opened from "View keyboard layout"; uses the .ovl overlay above) ── */
-.kb-open-btn {
-    background: none;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 3px 9px;
-    font-size: 13px;
-    color: var(--accent);
-    cursor: pointer;
-}
-
 .kb-panel {
     width: calc(100% - 24px);
     max-width: 580px;

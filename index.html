@@ -36,12 +36,21 @@
 
     <!-- Search bar -->
     <div id="searchbar">
+        <button type="button" class="btn btn-grey" id="kb-open" title="View keyboard layout"
+                aria-label="View keyboard layout" onclick="openKeyboardLayout()">⌨
+        </button>
         <button type="button" class="btn btn-grey" id="yid-toggle" title="Toggle Yiddish typing (or type ~)"
                 aria-pressed="false" aria-label="Toggle Yiddish typing">A
         </button>
         <input id="search-input" type="search" dir="auto" placeholder="Search…" autocorrect="off" autocapitalize="none"
                spellcheck="false">
-        <button class="btn btn-blue search-btn" id="search-btn" onclick="doSearch()">Search</button>
+        <button class="btn btn-blue search-btn" id="search-btn" onclick="doSearch()" title="Search" aria-label="Search">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                <path d="M15.5 15.5L21 21"></path>
+            </svg>
+        </button>
     </div>
     <div id="options-row">
         <div id="dict-toggles" role="group" aria-label="Dictionaries to search">
@@ -60,7 +69,6 @@
         <!-- Hidden for now and always on; remove style="display:none" (and "checked" if desired) to bring the option back -->
         <label style="display:none"><input type="checkbox" id="jnw-display-all" checked> Display all results including
             related terms (JNW only)</label>
-        <button type="button" class="kb-open-btn" onclick="openKeyboardLayout()">⌨ View keyboard layout</button>
     </div>
 
     <!-- Results: two columns, YCD (local import) + JNW (live external search) -->
