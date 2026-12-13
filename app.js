@@ -114,6 +114,7 @@ const NORM_DROP_MARK = {
     '\u05EA': '\u05BC',                // tav + dagesh
     '\u05DB': '\u05BC',                // kof + dagesh
     '\u05D9': '\u05B4',                // yod + hiriq
+    '\u05E9': '\u05C2',                // shin + sin dot
 };
 
 function normalizeYiddishWithMap(text) {
