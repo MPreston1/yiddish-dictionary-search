@@ -96,6 +96,10 @@ function localDateString() {
 // yod so a pointed search also finds entries spelled with a bare yod (the query and
 // the entry text are both normalized). Like FB1F, that letter can be encoded as the
 // precomposed U+FB1D or as a yod + a separate hiriq; both reduce to the same plain yod.
+//
+// The maqaf (U+05BE, the Hebrew-style hyphen) is folded to an ordinary hyphen, so a
+// query typed with either one matches text written with either one (JNW's own
+// normalized fields do the same).
 
 // A single character that expands (or collapses) to something else.
 const NORM_EXPAND = {
@@ -104,6 +108,7 @@ const NORM_EXPAND = {
     '\u05F0': '\u05D5\u05D5',          // double vov             -> vov vov
     '\u05F1': '\u05D5\u05D9',          // vov-yod                -> vov yod
     '\uFB1D': '\u05D9',                // yod-with-hiriq         -> yod
+    '\u05BE': '-',                     // maqaf                  -> hyphen
 };
 
 // Base letter -> the combining mark that is dropped when it directly follows it.
