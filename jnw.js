@@ -362,6 +362,15 @@ async function searchJNW(query, opts = {}) {
         }
         div.appendChild(row);
 
+        if (entry.altSpellings && entry.altSpellings.length) {
+            const alt = document.createElement('div');
+            alt.className = 'jnw-altspell';
+            alt.innerHTML = 'also spelled: ' + entry.altSpellings
+                .map(a => `<span class="jnw-altspell-term">${highlightTokens(a, hlTokensJ, wholeWord)}</span>`)
+                .join(' · ');
+            div.appendChild(alt);
+        }
+
         if (entry.belongsTo && entry.belongsTo.length) {
             const bel = document.createElement('div');
             bel.className = 'jnw-belongs';
@@ -444,15 +453,17 @@ function filterJNWEntriesByTerm(entries, query, {wholeWord, keepAll = false}) {
     const anyHit = arr => arr.some(x => hits(norm(x)));
 
     // Ranking — lower comes first:
-    //   0  the main term matches and the entry is a real headword (no belongsTo)
-    //   1  the main term matches but it's a phrase that belongs to another keyword
-    //   2  the keyword a phrase "belongs to" matches
-    //   3  a see-also (doorverw) term matches, on the entry or on one of its examples
-    //   4  no match at all (only kept when "Display all" is checked)
+    //   0    the main term matches and the entry is a real headword (no belongsTo)
+    //   0.5  an alternate spelling (spel_afk, "also spelled") of the headword matches
+    //   1    the main term matches but it's a phrase that belongs to another keyword
+    //   2    the keyword a phrase "belongs to" matches
+    //   3    a see-also (doorverw) term matches, on the entry or on one of its examples
+    //   4    no match at all (only kept when "Display all" is checked)
     // Entries keep JNW's own order within each rank (the sort is stable).
     const rankOf = e => {
         const isPhrase = (e.belongsTo || []).length > 0;
         if (hits(norm(e.term))) return isPhrase ? 1 : 0;
+        if (anyHit(e.altSpellings || [])) return 0.5;
         if (anyHit(e.belongsTo || [])) return 2;
         if (anyHit(e.seeAlso || []) || anyHit((e.examples || []).map(x => x.seeAlso || '').filter(Boolean))) return 3;
         return 4;
@@ -468,7 +479,7 @@ function filterJNWEntriesByTerm(entries, query, {wholeWord, keepAll = false}) {
 // Parses a response from https://jiddischwoordenboek.nl/api/search, whose
 // shape is: { summary: { numFound, ... }, results: [ { trefwoord,
 // trefwoord_naklik, uitspraak, uitspraak_naklik, vert_zoek, toevoeg,
-// kenmerk, url, ... }, ... ] }
+// kenmerk, spel_afk, url, ... }, ... ] }
 // Returns { entries, numFound } — entries may be empty (genuinely no
 // matches) — or null if the response wasn't recognized as this API's shape
 // at all (so the caller can fall back to a plain link instead of guessing).
@@ -594,6 +605,11 @@ function parseJNWApiResponse(raw) {
         if (!seeAlso.length) seeAlso = extractSeeAlsoFromXml(r.xml);
         seeAlso = seeAlso.map(x => String(x).replace(/[\u200e\u200f]/g, '').trim()).filter(Boolean);
 
+        // spel_afk ("Ofwel" on JNW's own site): alternate spellings of the headword.
+        // Array or plain string, like the other fields.
+        const altSpellings = (Array.isArray(r.spel_afk) ? r.spel_afk : (typeof r.spel_afk === 'string' ? [r.spel_afk] : []))
+            .map(x => String(x).replace(/[\u200e\u200f]/g, '').trim()).filter(Boolean);
+
         // uitspraak_naklik (not always present) is displayed as a continuation
         // of uitspraak, not as a separate field.
         const uitspraakText = Array.isArray(r.uitspraak) && r.uitspraak.length
@@ -610,7 +626,7 @@ function parseJNWApiResponse(raw) {
             ? `https://jiddischwoordenboek.nl/api${r.url.startsWith('/') ? '' : '/'}${r.url}`
             : (r.pid ? `https://jiddischwoordenboek.nl/api/docs/${r.pid}` : null);
 
-        entries.push({term, toevoeg, kenmerk, meta, translation, href, belongsTo, examples, seeAlso});
+        entries.push({term, toevoeg, kenmerk, meta, translation, href, belongsTo, examples, seeAlso, altSpellings});
     }
     return {entries, numFound};
 }
@@ -713,11 +729,13 @@ async function clearJNWBackup() {
 // JNW's own live API returns a broader-than-headword candidate set before
 // filterJNWEntriesByTerm narrows it down. Needed because, unlike the live
 // API, a local backup search starts from literally every entry.
+// (Backups made before alternate spellings were captured have no
+// altSpellings on their entries; re-crawl to add them.)
 function searchJNWLocalBackup(query) {
     const qNorm = normalizeYiddish(query.toLowerCase()).trim();
     const all = window._jnwBackupEntries || [];
     const entries = all.filter(e => {
-        const hay = normalizeYiddish(`${e.term || ''} ${(e.belongsTo || []).join(' ')} ${(e.seeAlso || []).join(' ')} ${(e.examples || []).map(x => x.seeAlso || '').join(' ')} ${e.toevoeg || ''} ${e.translation || ''}`.toLowerCase());
+        const hay = normalizeYiddish(`${e.term || ''} ${(e.belongsTo || []).join(' ')} ${(e.seeAlso || []).join(' ')} ${(e.examples || []).map(x => x.seeAlso || '').join(' ')} ${(e.altSpellings || []).join(' ')} ${e.toevoeg || ''} ${e.translation || ''}`.toLowerCase());
         return hay.includes(qNorm);
     });
     return {entries, numFound: entries.length};
