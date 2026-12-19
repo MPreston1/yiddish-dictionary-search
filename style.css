@@ -459,6 +459,20 @@ mark {
     color: var(--accent);
 }
 
+/* Alternate spellings of the headword (JNW's spel_afk, "Ofwel") */
+.jnw-altspell {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 2px;
+}
+
+.jnw-altspell .jnw-altspell-term {
+    direction: rtl;
+    unicode-bidi: embed;
+    font-weight: 600;
+    color: var(--accent);
+}
+
 .jnw-examples {
     margin-top: 6px;
     padding-top: 6px;
