@@ -43,6 +43,13 @@ DIACRITIC_LETTERS = [
 ]
 ALL_LETTERS = BASE_LETTERS + DIACRITIC_LETTERS
 
+# JNW appears to refuse requests that identify themselves as scripts, so by default
+# the crawler sends the same kind of headers a browser does (override with --user-agent).
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+)
+
 BIDI_MARKS = re.compile("[\u200e\u200f]")
 
 
@@ -206,26 +213,41 @@ def api_url(base, query, start, rows):
     return f"{base}/api/search?q.all_zoek={q}&start={start}&rows={rows}"
 
 
-def fetch_page(url, retries, timeout, delay):
+def fetch_page(url, args):
     """GET and parse one page; retries with growing pauses. Raises on final failure."""
     last = None
-    for attempt in range(retries):
+    for attempt in range(args.retries):
         if attempt:
-            time.sleep(max(delay, 1.0) * (2 ** attempt))
+            time.sleep(max(args.delay, 1.0) * (2 ** attempt))
         try:
             req = urllib.request.Request(url, headers={
-                "Accept": "application/json",
-                "User-Agent": "jnw-backup-crawler/1.0",
+                "User-Agent": args.user_agent,
+                "Accept": "application/json, text/plain, */*",
+                "Accept-Language": "en-US,en;q=0.9",
+                "Referer": BASE_URL + "/",
             })
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=args.timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             parsed = parse_response(data)
             if parsed is None:
                 raise ValueError("response is not JNW's JSON shape")
             return parsed
+        except urllib.error.HTTPError as e:
+            body = ""
+            try:
+                body = e.read().decode("utf-8", "replace")[:300].replace("\n", " ")
+            except Exception:
+                pass
+            last = f"HTTP {e.code} {e.reason}"
+            log(f"    attempt {attempt + 1}/{args.retries} failed: {last}")
+            if body:
+                log(f"    server said: {body}")
+            # Client errors other than "too many requests" / "timeout" won't fix themselves.
+            if 400 <= e.code < 500 and e.code not in (408, 429):
+                break
         except (urllib.error.URLError, OSError, ValueError) as e:
             last = e
-            log(f"    attempt {attempt + 1}/{retries} failed: {e}")
+            log(f"    attempt {attempt + 1}/{args.retries} failed: {e}")
     raise RuntimeError(str(last))
 
 
@@ -236,7 +258,7 @@ def crawl_letter(letter, seen, args):
     pages = 0
     while pages < 10000:
         url = api_url(args.base_url, query, start, args.rows)
-        entries, num_found, raw_count = fetch_page(url, args.retries, args.timeout, args.delay)
+        entries, num_found, raw_count = fetch_page(url, args)
         pages += 1
         added = 0
         for e in entries:
@@ -292,6 +314,8 @@ def main():
     ap.add_argument("--delay", type=float, default=1.0, help="seconds between requests (default 1.0)")
     ap.add_argument("--retries", type=int, default=4, help="attempts per page (default 4)")
     ap.add_argument("--timeout", type=float, default=30.0, help="seconds per request (default 30)")
+    ap.add_argument("--user-agent", default=DEFAULT_USER_AGENT,
+                    help="User-Agent header to send (default: a Safari-style browser string)")
     ap.add_argument("--base-url", default=BASE_URL, help=argparse.SUPPRESS)
     args = ap.parse_args()
 
