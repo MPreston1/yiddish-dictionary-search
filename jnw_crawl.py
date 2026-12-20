@@ -15,12 +15,14 @@ Examples
     python3 jnw_crawl.py --out /home/pi/jnw.json
     python3 jnw_crawl.py --only א ב               # just these letters
     python3 jnw_crawl.py --resume --out jnw.json  # continue/refresh an existing file
+    python3 jnw_crawl.py --log crawl.log          # also keep a timestamped log (appended to)
 
 The output file is rewritten after every letter, so an interrupted run
 keeps everything collected so far. Use --resume to add to it later; entries
 that are crawled again replace the old copy of the same entry.
 """
 import argparse
+import atexit
 import json
 import os
 import re
@@ -30,7 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import date
+from datetime import date, datetime
 
 BASE_URL = "https://jiddischwoordenboek.nl"
 SOURCE_NAME = "jiddischwoordenboek.nl (JNW)"
@@ -53,8 +55,24 @@ DEFAULT_USER_AGENT = (
 BIDI_MARKS = re.compile("[\u200e\u200f]")
 
 
+_log_file = None
+
+
 def log(msg):
+    """Print to the screen and, if --log was given, append a timestamped copy to the log file."""
     print(msg, flush=True)
+    if _log_file:
+        stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        for line in str(msg).splitlines() or [""]:
+            _log_file.write(f"{stamp} {line}\n")
+        _log_file.flush()
+
+
+def open_log(path):
+    """Open the log file for appending (runs add to it, they don't overwrite it)."""
+    global _log_file
+    _log_file = open(path, "a", encoding="utf-8")
+    atexit.register(_log_file.close)
 
 
 # ── Parsing (mirrors jnw.js) ────────────────────────────────────────────────
@@ -310,6 +328,8 @@ def main():
                     help="crawl just these letters instead of all of them (e.g. --only א ב)")
     ap.add_argument("--resume", action="store_true",
                     help="start from the existing --out file instead of an empty collection")
+    ap.add_argument("--log", metavar="FILE",
+                    help="also write the progress log to FILE (appended to, with timestamps)")
     ap.add_argument("--rows", type=int, default=500, help="rows requested per page (default 500)")
     ap.add_argument("--delay", type=float, default=1.0, help="seconds between requests (default 1.0)")
     ap.add_argument("--retries", type=int, default=4, help="attempts per page (default 4)")
@@ -318,6 +338,10 @@ def main():
                     help="User-Agent header to send (default: a Safari-style browser string)")
     ap.add_argument("--base-url", default=BASE_URL, help=argparse.SUPPRESS)
     args = ap.parse_args()
+
+    if args.log:
+        open_log(args.log)
+        log(f"=== jnw_crawl.py started: {' '.join(sys.argv[1:])}")
 
     today = date.today().isoformat()
     out = args.out or f"jnw_backup_{today}.json"
