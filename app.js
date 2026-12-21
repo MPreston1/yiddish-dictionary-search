@@ -158,6 +158,85 @@ function normalizeYiddish(text) {
     return text.replace(NORM_PATTERN, m => NORM_EXPAND[m] || m[0]);
 }
 
+// ── Punctuation folding (used by "Exact phrase") ────────────────────────────
+// Makes a phrase comparison ignore punctuation, so "שם דבֿר" matches "שם־דבֿר"
+// (maqaf / hyphen) and "שם⸗דבֿר" (double oblique hyphen). Meant to run on text that has
+// already been through normalizeYiddish() and lower-casing.
+//   - Hyphens, dashes, slashes, commas, brackets etc. (anything in Unicode's punctuation
+//     classes) and whitespace all count as a word separator; a run of them becomes one space.
+//   - Apostrophes, quotation marks, geresh/gershayim and bidi marks are simply dropped,
+//     since they sit inside words ("don't" -> "dont", ד״ר -> דר).
+//   - Leading and trailing separators are trimmed.
+//   - Parentheses that hug a word, marking optional letters ("ני(ש)ט", "word(s)"), are not
+//     punctuation here: the text counts as spelled both ways (with the letters, without
+//     them), and a phrase matches if it matches either. Parentheses set off by spaces
+//     ("(of a person)") are ordinary punctuation.
+// Combining marks (niqqud etc.) are untouched, so letters keep their diacritics.
+const FOLD_DROP_RE = /['\u2018\u2019\u02BC`"\u201C\u201D\u201E\u05F3\u05F4\u200E\u200F]/u;
+const FOLD_SEP_RE = /[\s\p{P}]/u;
+
+// [start, end) ranges of "optional letters" groups: a parenthesis pair with no spaces or
+// nested parentheses inside, directly attached to a letter on at least one side.
+const OPT_LETTER_RE = /[\p{L}\p{M}\p{N}]/u;
+function optionalGroups(text) {
+    const groups = [];
+    if (!text.includes('(')) return groups;
+    for (const m of text.matchAll(/\([^()\s]+\)/g)) {
+        const start = m.index, end = start + m[0].length;
+        if ((start > 0 && OPT_LETTER_RE.test(text[start - 1])) ||
+            (end < text.length && OPT_LETTER_RE.test(text[end]))) groups.push([start, end]);
+    }
+    return groups;
+}
+
+// Returns the folded text plus, for every character of it, the index in the *input* text it
+// came from, so a match found in folded text can be mapped back (see highlightTokens()).
+// Optional-letters groups keep their letters (parentheses dropped), or with skipOptional
+// are left out entirely.
+function foldPunctWithMap(text, skipOptional = false) {
+    let folded = '';
+    const map = [];
+    let gap = -1;   // where the current run of separators began (-1: not in a run)
+    const groups = optionalGroups(text);
+    let g = 0;
+    let i = 0;
+    for (const ch of text) {
+        while (g < groups.length && i >= groups[g][1]) g++;
+        const grp = g < groups.length && i >= groups[g][0] ? groups[g] : null;
+        if (grp && (skipOptional || i === grp[0] || i === grp[1] - 1)) {
+            // optional letters left out, or just the group's own parentheses: dropped
+        } else if (FOLD_DROP_RE.test(ch)) {
+            // dropped
+        } else if (FOLD_SEP_RE.test(ch)) {
+            if (gap < 0) gap = i;
+        } else {
+            if (gap >= 0 && folded) {
+                folded += ' ';
+                map.push(gap);
+            }
+            gap = -1;
+            for (let k = 0; k < ch.length; k++) {
+                folded += ch[k];
+                map.push(i + k);
+            }
+        }
+        i += ch.length;
+    }
+    return {folded, map};
+}
+
+function foldPunct(text) {
+    return foldPunctWithMap(text).folded;
+}
+
+// Every folded spelling of `text` (one, or two when it has optional letters in parentheses).
+function foldVariants(text) {
+    const a = foldPunct(text);
+    if (!text.includes('(')) return [a];
+    const b = foldPunctWithMap(text, true).folded;
+    return a === b ? [a] : [a, b];
+}
+
 // Finds the chunk containing a given index into the normalized string
 // (0 <= idx < chunks-covered length). Used to map a match found in
 // normalized coordinates back to the original text's coordinates.
@@ -411,7 +490,9 @@ function wholeWordRegex(token) {
     return re;
 }
 
-function highlightTokens(text, tokens, wholeWord = false) {
+// `ignorePunct` (the "Exact phrase" mode) matches the tokens against punctuation-folded text,
+// see foldPunctWithMap(); the marks are still placed on the original characters.
+function highlightTokens(text, tokens, wholeWord = false, ignorePunct = false) {
     if (!tokens || !tokens.length) return escapeHTML(text);
 
     // Find match positions against the normalized text (so e.g. ײ/יי and
@@ -425,20 +506,40 @@ function highlightTokens(text, tokens, wholeWord = false) {
     // match position out of line with the map back to the original text: the wrong letters would
     // be marked, or the lookup below would fail. Leave such a paragraph unmarked instead.
     if (lower.length !== normalized.length) return escapeHTML(text);
-    const ranges = [];
-    for (const token of tokens) {
-        if (wholeWord) {
-            // Only highlight occurrences bounded by non-word characters, matching
-            // the whole-word filter used when selecting results.
-            const re = wholeWordRegex(token);
-            let m;
-            while ((m = re.exec(lower)) !== null) {
-                ranges.push([m.index, m.index + m[0].length]);
-                if (m[0].length === 0) re.lastIndex++;
+    // With ignorePunct the search runs over punctuation-folded text; foldMap turns a position in
+    // that text back into a position in `lower` (so the chunk map below still applies). A query
+    // that is nothing but punctuation can't be folded, so it is searched literally, as before.
+    let views = [{haystack: lower, map: null}];
+    if (ignorePunct) {
+        const folded = tokens.map(foldPunct).filter(Boolean);
+        if (folded.length) {
+            tokens = folded;
+            const a = foldPunctWithMap(lower);
+            views = [{haystack: a.folded, map: a.map}];
+            if (lower.includes('(')) {
+                const b = foldPunctWithMap(lower, true);   // optional letters left out
+                if (b.folded !== a.folded) views.push({haystack: b.folded, map: b.map});
             }
-        } else {
-            for (const r of indexOfAll(lower, token)) ranges.push(r);
         }
+    }
+    const ranges = [];
+    for (const {haystack, map} of views) {
+        const found = [];
+        for (const token of tokens) {
+            if (wholeWord) {
+                // Only highlight occurrences bounded by non-word characters, matching
+                // the whole-word filter used when selecting results.
+                const re = wholeWordRegex(token);
+                let m;
+                while ((m = re.exec(haystack)) !== null) {
+                    found.push([m.index, m.index + m[0].length]);
+                    if (m[0].length === 0) re.lastIndex++;
+                }
+            } else {
+                for (const r of indexOfAll(haystack, token)) found.push(r);
+            }
+        }
+        for (const [s, e] of found) ranges.push(map ? [map[s], map[e - 1] + 1] : [s, e]);
     }
     if (!ranges.length) return escapeHTML(text);
 

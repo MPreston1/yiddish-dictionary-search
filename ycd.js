@@ -266,6 +266,11 @@ function searchTextOf(entry) {
         text = {
             t: normalizeYiddish(entry.term.toLowerCase()),
             d: normalizeYiddish(entry.definition.join(' ').toLowerCase()),
+            // Punctuation-folded copies, for "Exact phrase" only: worked out on first use.
+            _tp: null,
+            _dp: null,
+            get tp() { return this._tp ??= foldVariants(this.t); },
+            get dp() { return this._dp ??= foldVariants(this.d); },
         };
         searchTextCache.set(entry, text);
     }
@@ -292,9 +297,15 @@ function searchYCD(query, {wholeWord = false, exactPhrase = false} = {}) {
     const qNorm = normalizeYiddish(query.toLowerCase());
     const tokens = qNorm.split(/\s+/).filter(Boolean);
 
+    // "Exact phrase" ignores punctuation: hyphens, maqaf, ⸗ and the like count as spaces, so
+    // "שם דבֿר" finds "שם־דבֿר". (A query that is only punctuation is compared literally.)
+    const qFold = exactPhrase ? foldPunct(qNorm) : '';
+    const ignorePunct = qFold !== '';
+    const qPhrase = ignorePunct ? qFold : qNorm;
+
     // Built once per search, not once per entry
     const phraseRe = exactPhrase && wholeWord
-        ? new RegExp(WB_PRE + escapeRegex(qNorm) + WB_POST, 'u')
+        ? new RegExp(WB_PRE + escapeRegex(qPhrase) + WB_POST, 'u')
         : null;
     const tokenTests = tokens.map(token => {
         if (!wholeWord) return hay => hay.includes(token);
@@ -303,17 +314,19 @@ function searchYCD(query, {wholeWord = false, exactPhrase = false} = {}) {
     });
 
     function entryMatches(entry) {
-        const {t, d} = searchTextOf(entry);
-        if (phraseRe) {
-            // Both conditions together: the whole phrase, adjacent/in-order,
-            // AND bounded by word boundaries at its start and end (so it can't
-            // be embedded inside a longer word).
-            return phraseRe.test(t) || phraseRe.test(d);
-        }
+        const text = searchTextOf(entry);
         if (exactPhrase) {
-            return t.includes(qNorm) || d.includes(qNorm);
+            // (text spelled with and without its optional "(letters)" counts as two spellings)
+            const spellings = ignorePunct ? [...text.tp, ...text.dp] : [text.t, text.d];
+            if (phraseRe) {
+                // Both conditions together: the whole phrase, adjacent/in-order,
+                // AND bounded by word boundaries at its start and end (so it can't
+                // be embedded inside a longer word).
+                return spellings.some(s => phraseRe.test(s));
+            }
+            return spellings.some(s => s.includes(qPhrase));
         }
-        return tokenTests.every(test => test(t) || test(d));
+        return tokenTests.every(test => test(text.t) || test(text.d));
     }
 
     currentMatches = entries.filter(entryMatches);
@@ -323,11 +336,11 @@ function searchYCD(query, {wholeWord = false, exactPhrase = false} = {}) {
     // For exact-phrase mode, highlight only the full phrase as one unit.
     // For normal mode, highlight each individual token.
     const hlTokens = exactPhrase ? [qNorm] : tokens;
-    renderResults(currentMatches, hlTokens, wholeWord);
+    renderResults(currentMatches, hlTokens, wholeWord, exactPhrase);
 }
 
 // ── Rendering ─────────────────────────────────────────────────────────────────
-function renderResults(entries, tokens, wholeWord = false) {
+function renderResults(entries, tokens, wholeWord = false, ignorePunct = false) {
     const container = $('results-ycd');
     if (!entries.length) {
         showMessage(container, MSG_NO_MATCHES);
@@ -342,14 +355,14 @@ function renderResults(entries, tokens, wholeWord = false) {
         // Term
         const termDiv = document.createElement('div');
         termDiv.className = 'term';
-        termDiv.innerHTML = highlightTokens(bidiTermDisplay(entry.term), tokens, wholeWord);
+        termDiv.innerHTML = highlightTokens(bidiTermDisplay(entry.term), tokens, wholeWord, ignorePunct);
         div.appendChild(termDiv);
 
         // Definition paragraphs
         for (const para of entry.definition) {
             const p = document.createElement('div');
             p.className = 'defpara';
-            p.innerHTML = highlightTokens(para, tokens, wholeWord);
+            p.innerHTML = highlightTokens(para, tokens, wholeWord, ignorePunct);
             div.appendChild(p);
         }
 

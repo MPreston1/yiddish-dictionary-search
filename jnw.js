@@ -261,7 +261,7 @@ async function searchJNW(query, opts = {}) {
     let entries, numFound;
 
     if (offline) {
-        ({entries, numFound} = searchJNWLocalBackup(query));
+        ({entries, numFound} = searchJNWLocalBackup(query, {ignorePunct: exactPhrase}));
     } else {
         const result = await fetchJNWLivePaged(query, JNW_LIVE_FETCH_CAP);
         if (token !== jnwSearchToken) return; // a newer search superseded this one
@@ -271,7 +271,7 @@ async function searchJNW(query, opts = {}) {
             // captive portal, bad signal. Fall back to the local backup.
             offline = true;
             autoNote = "couldn't reach JNW";
-            ({entries, numFound} = searchJNWLocalBackup(query));
+            ({entries, numFound} = searchJNWLocalBackup(query, {ignorePunct: exactPhrase}));
         } else {
             if (result.firstPageError) {
                 container.innerHTML = `<div class="jnw-fallback">Couldn't reach JNW (${escapeHTML(result.firstPageError.message)}).
@@ -313,7 +313,7 @@ async function searchJNW(query, opts = {}) {
     // the same "both conditions together" combination used on the YCD side).
     // Always run through the ranker so main-term matches come first; with
     // "Display all", non-matching entries are kept too (listed last).
-    const filtered = filterJNWEntriesByTerm(entries, query, {wholeWord, keepAll: displayAll});
+    const filtered = filterJNWEntriesByTerm(entries, query, {wholeWord, keepAll: displayAll, ignorePunct: exactPhrase});
 
     const fetchedNote = entries.length < numFound ? ` (${numFound.toLocaleString()} total on JNW)` : '';
 
@@ -349,7 +349,7 @@ async function searchJNW(query, opts = {}) {
         row.className = 'jnw-term-row';
         const term = document.createElement('span');
         term.className = 'jnw-term';
-        term.innerHTML = highlightTokens(entry.term, hlTokensJ, wholeWord) + (entry.toevoeg ? ` (${escapeHTML(entry.toevoeg)})` : '');
+        term.innerHTML = highlightTokens(entry.term, hlTokensJ, wholeWord, exactPhrase) + (entry.toevoeg ? ` (${escapeHTML(entry.toevoeg)})` : '');
         row.appendChild(term);
         if (entry.href) {
             const a = document.createElement('a');
@@ -366,7 +366,7 @@ async function searchJNW(query, opts = {}) {
             const alt = document.createElement('div');
             alt.className = 'jnw-altspell';
             alt.innerHTML = 'also spelled: ' + entry.altSpellings
-                .map(a => `<span class="jnw-altspell-term">${highlightTokens(a, hlTokensJ, wholeWord)}</span>`)
+                .map(a => `<span class="jnw-altspell-term">${highlightTokens(a, hlTokensJ, wholeWord, exactPhrase)}</span>`)
                 .join(' · ');
             div.appendChild(alt);
         }
@@ -375,7 +375,7 @@ async function searchJNW(query, opts = {}) {
             const bel = document.createElement('div');
             bel.className = 'jnw-belongs';
             bel.innerHTML = 'belongs to: ' + entry.belongsTo
-                .map(b => `<span class="jnw-belongs-term">${highlightTokens(b, hlTokensJ, wholeWord)}</span>`)
+                .map(b => `<span class="jnw-belongs-term">${highlightTokens(b, hlTokensJ, wholeWord, exactPhrase)}</span>`)
                 .join(', ');
             div.appendChild(bel);
         }
@@ -394,14 +394,14 @@ async function searchJNW(query, opts = {}) {
         if (entry.translation) {
             const trans = document.createElement('div');
             trans.className = 'jnw-snippet';
-            trans.innerHTML = highlightTokens(entry.translation, hlTokensJ, wholeWord);
+            trans.innerHTML = highlightTokens(entry.translation, hlTokensJ, wholeWord, exactPhrase);
             div.appendChild(trans);
         }
         if (entry.seeAlso && entry.seeAlso.length) {
             const see = document.createElement('div');
             see.className = 'jnw-seealso';
             see.innerHTML = 'see also: ' + entry.seeAlso
-                .map(x => `<span class="jnw-seealso-term">${highlightTokens(x, hlTokensJ, wholeWord)}</span>`)
+                .map(x => `<span class="jnw-seealso-term">${highlightTokens(x, hlTokensJ, wholeWord, exactPhrase)}</span>`)
                 .join(' · ');
             div.appendChild(see);
         }
@@ -411,10 +411,10 @@ async function searchJNW(query, opts = {}) {
             let html = `<div class="jnw-examples-label">Examples (${entry.examples.length})</div>`;
             for (const ex of entry.examples) {
                 html += '<div class="jnw-example">' +
-                    `<div class="jnw-ex-phrase">${highlightTokens(ex.phrase, hlTokensJ, wholeWord)}</div>` +
+                    `<div class="jnw-ex-phrase">${highlightTokens(ex.phrase, hlTokensJ, wholeWord, exactPhrase)}</div>` +
                     (ex.pron ? `<div class="jnw-ex-pron">${formatJNWMarkup(ex.pron)}</div>` : '') +
-                    (ex.translation ? `<div class="jnw-ex-trans">${highlightTokens(ex.translation, hlTokensJ, wholeWord)}</div>` : '') +
-                    (ex.seeAlso ? `<div class="jnw-ex-see">see also: <span>${highlightTokens(ex.seeAlso, hlTokensJ, wholeWord)}</span></div>` : '') +
+                    (ex.translation ? `<div class="jnw-ex-trans">${highlightTokens(ex.translation, hlTokensJ, wholeWord, exactPhrase)}</div>` : '') +
+                    (ex.seeAlso ? `<div class="jnw-ex-see">see also: <span>${highlightTokens(ex.seeAlso, hlTokensJ, wholeWord, exactPhrase)}</span></div>` : '') +
                     '</div>';
             }
             box.innerHTML = html;
@@ -430,14 +430,20 @@ async function searchJNW(query, opts = {}) {
 // since JNW's own matching is broader than a literal headword match and
 // its API doesn't support whole-word/exact-phrase options. Called for
 // every search unless "Display all" is checked (see searchJNW).
-function filterJNWEntriesByTerm(entries, query, {wholeWord, keepAll = false}) {
+//
+// With ignorePunct (the "Exact phrase" checkbox) punctuation is ignored in the comparison:
+// hyphens, maqaf, ⸗ etc. count as spaces, so "שם דבֿר" matches "שם־דבֿר" (see foldPunct()).
+function filterJNWEntriesByTerm(entries, query, {wholeWord, keepAll = false, ignorePunct = false}) {
     // Strip bidi control marks (e.g. U+200F RLM, which JNW embeds in some
     // trefwoord_naklik values) and collapse the resulting whitespace runs
     // down to single spaces, so a plain-typed query matches an entry whose
     // multi-part term has one of these invisible marks sitting between words.
     const clean = s => s.replace(/[\u200e\u200f]/g, '').replace(/\s+/g, ' ').trim();
 
-    const qNorm = clean(normalizeYiddish(query.toLowerCase()));
+    let qNorm = clean(normalizeYiddish(query.toLowerCase()));
+    // (A query that is only punctuation can't be folded, so it is compared literally.)
+    const fold = ignorePunct && foldPunct(qNorm) !== '';
+    if (fold) qNorm = foldPunct(qNorm);
 
     // The baseline (always applied unless "Display all" is checked) requires
     // the searched words to appear adjacent and in order in the headword —
@@ -448,9 +454,13 @@ function filterJNWEntriesByTerm(entries, query, {wholeWord, keepAll = false}) {
         ? new RegExp(WB_PRE + escapeRegex(qNorm) + WB_POST, 'u')
         : null;
 
-    const norm = x => clean(normalizeYiddish(String(x || '').toLowerCase()));
-    const hits = t => wholeWord ? re.test(t) : t.includes(qNorm);
-    const anyHit = arr => arr.some(x => hits(norm(x)));
+    // (with optional "(letters)" in the text, both spellings are tried)
+    const spellings = x => {
+        const t = clean(normalizeYiddish(String(x || '').toLowerCase()));
+        return fold ? foldVariants(t) : [t];
+    };
+    const hits = x => spellings(x).some(t => wholeWord ? re.test(t) : t.includes(qNorm));
+    const anyHit = arr => arr.some(hits);
 
     // Ranking — lower comes first:
     //   0    the main term matches and the entry is a real headword (no belongsTo)
@@ -462,7 +472,7 @@ function filterJNWEntriesByTerm(entries, query, {wholeWord, keepAll = false}) {
     // Entries keep JNW's own order within each rank (the sort is stable).
     const rankOf = e => {
         const isPhrase = (e.belongsTo || []).length > 0;
-        if (hits(norm(e.term))) return isPhrase ? 1 : 0;
+        if (hits(e.term)) return isPhrase ? 1 : 0;
         if (anyHit(e.altSpellings || [])) return 0.5;
         if (anyHit(e.belongsTo || [])) return 2;
         if (anyHit(e.seeAlso || []) || anyHit((e.examples || []).map(x => x.seeAlso || '').filter(Boolean))) return 3;
@@ -731,12 +741,16 @@ async function clearJNWBackup() {
 // API, a local backup search starts from literally every entry.
 // (Backups made before alternate spellings were captured have no
 // altSpellings on their entries; re-crawl to add them.)
-function searchJNWLocalBackup(query) {
-    const qNorm = normalizeYiddish(query.toLowerCase()).trim();
+function searchJNWLocalBackup(query, {ignorePunct = false} = {}) {
+    let qNorm = normalizeYiddish(query.toLowerCase()).trim();
+    // "Exact phrase": compare with punctuation folded away (see foldPunct()), unless the query
+    // is nothing but punctuation.
+    const fold = ignorePunct && foldPunct(qNorm) !== '';
+    if (fold) qNorm = foldPunct(qNorm);
     const all = window._jnwBackupEntries || [];
     const entries = all.filter(e => {
         const hay = normalizeYiddish(`${e.term || ''} ${(e.belongsTo || []).join(' ')} ${(e.seeAlso || []).join(' ')} ${(e.examples || []).map(x => x.seeAlso || '').join(' ')} ${(e.altSpellings || []).join(' ')} ${e.toevoeg || ''} ${e.translation || ''}`.toLowerCase());
-        return hay.includes(qNorm);
+        return (fold ? foldVariants(hay) : [hay]).some(h => h.includes(qNorm));
     });
     return {entries, numFound: entries.length};
 }
