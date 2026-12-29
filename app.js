@@ -14,6 +14,11 @@
 // Shorthand for document.getElementById.
 const $ = id => document.getElementById(id);
 
+// The GitHub Pages copy hides the controls marked "pi-only" in index.html (importing
+// dictionaries, exporting JNW). Anywhere else, such as the Pi, shows them.
+const ON_PAGES = location.hostname.endsWith('.github.io');
+if (ON_PAGES) document.querySelectorAll('.pi-only').forEach(el => el.style.display = 'none');
+
 // localStorage that never throws. It can be unavailable or full (private browsing,
 // storage turned off), and nothing kept in it is worth failing over.
 const store = {
