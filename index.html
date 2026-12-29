@@ -124,17 +124,17 @@
         <section class="settings-section">
             <h3>Settings for YCD</h3>
             <div id="ycd-status" class="modal-progress" style="margin-bottom:6px;">No dictionary loaded.</div>
-            <p>Import from a file already on this device (an HTML page, or a JSON file saved with Download JSON):</p>
-            <button class="btn btn-blue" id="modal-choose-file" onclick="document.getElementById('file-input').click()">
+            <p class="pi-only">Import from a file already on this device (an HTML page, or a JSON file saved with Download JSON):</p>
+            <button class="pi-only btn btn-blue" id="modal-choose-file" onclick="document.getElementById('file-input').click()">
                 Choose File…
             </button>
-            <p id="modal-or" style="margin-top:8px">— or import from a URL —</p>
-            <input id="url-input" type="url" value="https://yiddishculturaldictionary.org/"
+            <p class="pi-only" id="modal-or" style="margin-top:8px">— or import from a URL —</p>
+            <input class="pi-only" id="url-input" type="url" value="https://yiddishculturaldictionary.org/"
                    onkeydown="if(event.key==='Enter')startWebImport()">
             <div class="modal-progress" id="modal-progress"></div>
             <div class="modal-btns">
                 <button class="btn btn-red" onclick="clearDictionary()">Clear YCD</button>
-                <button class="btn btn-blue" onclick="startWebImport()">Import from URL</button>
+                <button class="pi-only btn btn-blue" onclick="startWebImport()">Import from URL</button>
                 <button class="btn btn-green" id="ycd-backup-download" onclick="downloadYCDBackup()" disabled>Download
                     JSON
                 </button>
@@ -151,7 +151,7 @@
             </label>
 
             <div style="display:flex;gap:8px;margin-bottom:8px;">
-                <button class="btn btn-blue" id="jnw-import-backup-btn" style="flex:1;"
+                <button class="pi-only btn btn-blue" id="jnw-import-backup-btn" style="flex:1;"
                         onclick="document.getElementById('jnw-backup-file-input').click()">Import Backup File…
                 </button>
                 <button class="btn btn-red" id="jnw-clear-backup-btn" style="flex:1;" onclick="clearJNWBackup()"
@@ -161,6 +161,7 @@
             <input type="file" id="jnw-backup-file-input" accept="application/json,.json" style="display:none"
                    onchange="handleJNWBackupFile(this)">
 
+            <div class="pi-only">
             <p style="margin-top:2px;border-top:1px solid var(--border);padding-top:8px;">Or build a fresh backup by
                 crawling jiddischwoordenboek.nl letter-by-letter (base letters + diacritics). This makes many requests
                 and can take a few minutes.</p>
@@ -182,13 +183,14 @@
                 <button class="btn btn-red" id="jnw-backup-cancel" onclick="cancelJNWBackup()" disabled>Cancel Crawl
                 </button>
                 <button class="btn btn-blue" id="jnw-backup-start" onclick="startJNWBackup()">Start Crawl</button>
-                <button class="btn btn-green" id="jnw-backup-download" onclick="downloadJNWBackup()" disabled>Download
+                <button class="pi-only btn btn-green" id="jnw-backup-download" onclick="downloadJNWBackup()" disabled>Download
                     JSON
                 </button>
             </div>
             <div class="modal-btns" id="jnw-backup-pause-btns" style="display:none;margin-top:8px;">
                 <button class="btn btn-red" onclick="jnwCrawlStop()">Stop Here</button>
                 <button class="btn btn-blue" onclick="jnwCrawlContinue()">Continue to Next Letter</button>
+            </div>
             </div>
         </section>
 
