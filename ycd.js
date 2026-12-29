@@ -284,7 +284,8 @@ function searchYCD(query, {wholeWord = false, exactPhrase = false} = {}) {
     const countEl = $('count-ycd');
 
     if (!entries.length) {
-        showMessage(results, 'No dictionary loaded. To load the YCD dictionary, open Settings and import the dictionary from the website or from a file.');
+        showMessage(results, ON_PAGES ? 'The YCD dictionary has not loaded yet. Check your connection, then reopen the app.'
+            : 'No dictionary loaded. To load the YCD dictionary, open Settings and import the dictionary from the website or from a file.');
         countEl.textContent = '';
         return;
     }
