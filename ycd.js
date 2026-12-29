@@ -498,7 +498,7 @@ async function loadEntries(entries, sourceName, downloadDate, note = '') {
 }
 
 // ── Automatic update from data/ ──────────────────────────────────────────────
-// ycd_sync.py publishes data/ycd.html and data/ycd-version.json next to the app. The paths
+// ycd_sync.py publishes data/ycd.json and data/ycd-version.json next to the app. The paths
 // are relative, so GitHub Pages and the Pi each serve their own copy. Any failure (offline,
 // no data folder, a bad file) leaves the saved dictionary as it is.
 async function syncYCD() {
@@ -510,11 +510,11 @@ async function syncYCD() {
         if (!sha256 || (appData.sync_hash === sha256 && appData.entries.length)) return;
 
         if (!appData.entries.length) showMessage($('results-ycd'), 'Loading the dictionary…', {spinner: true});
-        // The hash in the address keeps a cached older page from being used
-        const page = await fetch(`data/ycd.html?v=${sha256}`);
-        if (!page.ok) throw new Error(`HTTP ${page.status}`);
-        const entries = parseHTML(await page.text());
-        if (!entries.length) throw new Error('no entries found');
+        // The hash in the address keeps a cached older file from being used
+        const file = await fetch(`data/ycd.json?v=${sha256}`);
+        if (!file.ok) throw new Error(`HTTP ${file.status}`);
+        const {entries} = await file.json();
+        if (!Array.isArray(entries) || !entries.length || !entries.every(isYCDEntry)) throw new Error('not a YCD JSON file');
         if (appData !== before) return;   // imported or cleared by hand in the meantime
 
         appData = {source_name: 'yiddishculturaldictionary.org', download_date: date, sync_hash: sha256, entries};
