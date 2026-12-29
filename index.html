@@ -133,7 +133,7 @@
                    onkeydown="if(event.key==='Enter')startWebImport()">
             <div class="modal-progress" id="modal-progress"></div>
             <div class="modal-btns">
-                <button class="btn btn-red" onclick="clearDictionary()">Clear YCD</button>
+                <button class="pi-only btn btn-red" onclick="clearDictionary()">Clear YCD</button>
                 <button class="pi-only btn btn-blue" onclick="startWebImport()">Import from URL</button>
                 <button class="btn btn-green" id="ycd-backup-download" onclick="downloadYCDBackup()" disabled>Download
                     JSON
@@ -154,7 +154,7 @@
                 <button class="pi-only btn btn-blue" id="jnw-import-backup-btn" style="flex:1;"
                         onclick="document.getElementById('jnw-backup-file-input').click()">Import Backup File…
                 </button>
-                <button class="btn btn-red" id="jnw-clear-backup-btn" style="flex:1;" onclick="clearJNWBackup()"
+                <button class="pi-only btn btn-red" id="jnw-clear-backup-btn" style="flex:1;" onclick="clearJNWBackup()"
                         disabled>Clear Local Backup
                 </button>
             </div>
