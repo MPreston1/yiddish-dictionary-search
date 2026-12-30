@@ -673,7 +673,7 @@ function updateJNWOfflineUI() {
     const hasBackup = !!(jnwBackupMeta && Array.isArray(window._jnwBackupEntries) && window._jnwBackupEntries.length);
 
     if (hasBackup) {
-        statusEl.textContent = `Local backup loaded: ${entryCount(jnwBackupMeta.entry_count)}` +
+        statusEl.textContent = `${jnwBackupMeta.synced ? 'Synched' : 'Local backup loaded'}: ${entryCount(jnwBackupMeta.entry_count)}` +
             (jnwBackupMeta.crawled_date ? ` (saved ${jnwBackupMeta.crawled_date})` : '');
         toggleEl.disabled = false;
         toggleEl.checked = jnwOfflineMode;
@@ -1022,7 +1022,7 @@ async function syncJNW() {
         const tag = head.headers.get('etag') ||
             `${head.headers.get('last-modified')}|${head.headers.get('content-length')}`;
         const loaded = window._jnwBackupEntries;
-        if (tag === store.get('jnwSyncTag') && loaded && loaded.length) return;
+        if (tag === store.get('jnwSyncTag2') && loaded && loaded.length) return;
 
         const resp = await fetch(url, {cache: 'no-cache'});
         if (!resp.ok) return;
@@ -1037,11 +1037,12 @@ async function syncJNW() {
         jnwBackupMeta = {
             source_name: data.source_name || 'jiddischwoordenboek.nl (JNW)',
             crawled_date: data.crawled_date || '',
-            entry_count: entries.length
+            entry_count: entries.length,
+            synced: true
         };
         window._jnwBackupEntries = entries;
         await saveJNWBackupToDB(jnwBackupMeta, entries);
-        store.set('jnwSyncTag', tag);
+        store.set('jnwSyncTag2', tag);
         updateJNWOfflineUI();
     } catch (e) {
         console.warn('JNW update failed:', e);

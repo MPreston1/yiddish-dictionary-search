@@ -402,7 +402,7 @@ function refreshStatus() {
     const name = appData.source_name || '--';
     const dl = appData.download_date;
     if (n) {
-        el.textContent = `Loaded: ${name}  |  ${entryCount(n)}` +
+        el.textContent = `${appData.sync_hash ? 'Synched' : 'Loaded'}: ${name}  |  ${entryCount(n)}` +
             (dl ? `  |  Downloaded: ${dl}` : '');
     } else {
         el.textContent = 'No dictionary loaded.';
