@@ -1009,6 +1009,45 @@ function downloadJNWBackup() {
     URL.revokeObjectURL(url);
 }
 
+// ── Automatic update from data/ ──────────────────────────────────────────────
+// Loads data/jnw.json (a file saved with JNW's "Download JSON") as the local backup whenever
+// that file changes. The path is relative, so GitHub Pages and the Pi each
+// use their own copy. Whether searches use the backup is still up to the checkbox in Settings.
+async function syncJNW() {
+    const url = 'data/jnw.json';
+    try {
+        // Ask only for the headers, to avoid downloading an unchanged file on every start
+        const head = await fetch(url, {method: 'HEAD', cache: 'no-store'});
+        if (!head.ok) return;
+        const tag = head.headers.get('etag') ||
+            `${head.headers.get('last-modified')}|${head.headers.get('content-length')}`;
+        const loaded = window._jnwBackupEntries;
+        if (tag === store.get('jnwSyncTag') && loaded && loaded.length) return;
+
+        const resp = await fetch(url, {cache: 'no-cache'});
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const entries = data && data.entries;
+        if (!Array.isArray(entries) || !entries.length || !entries.every(e => e && typeof e.term === 'string')) {
+            throw new Error('not a JNW backup');
+        }
+        // Leave alone a crawl, import or clear that happened while this was downloading
+        if (jnwCrawlRunning || window._jnwBackupEntries !== loaded) return;
+
+        jnwBackupMeta = {
+            source_name: data.source_name || 'jiddischwoordenboek.nl (JNW)',
+            crawled_date: data.crawled_date || '',
+            entry_count: entries.length
+        };
+        window._jnwBackupEntries = entries;
+        await saveJNWBackupToDB(jnwBackupMeta, entries);
+        store.set('jnwSyncTag', tag);
+        updateJNWOfflineUI();
+    } catch (e) {
+        console.warn('JNW update failed:', e);
+    }
+}
+
 // ── Plug into the app ─────────────────────────────────────────────────────────
 registerDict('jnw', {
     search: (query, opts) => searchJNW(query, opts),
@@ -1034,5 +1073,8 @@ registerDict('jnw', {
         singleSelect.innerHTML = JNW_CRAWL_LETTERS
             .map(l => `<option value="${l}">${l}*</option>`)
             .join('');
+
+        // Last, so the saved backup and the settings controls are ready first
+        await syncJNW();
     },
 });
